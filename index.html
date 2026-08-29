@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Perfect Day</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Quicksand:wght@500;600&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    position: relative;
+    overflow: hidden;
+    font-family: 'Quicksand', sans-serif;
+    background: linear-gradient(160deg, #FFD9B3, #FFF4E0);
+    background-size: cover;
+    background-position: center;
+    transition: background-image 0.4s ease; /* soft crossfade-ish feel when the scene changes */
+  }
+
+  /* The character stands freely ON TOP of the background image.
+     These are just the FALLBACK left/bottom/width, used for any scene
+     that doesn't specify its own `characterPosition` in the SCENES
+     object below. Each scene can (and for a new background, should)
+     set its own position, since "behind the kitchen counter" and
+     "on the bedroom floor" are two very different spots. */
+  #character {
+    position: absolute;
+    left: 62%;
+    bottom: 9%;
+    width: 230px;
+    height: auto;
+    transform: translateX(-50%);
+    z-index: 1;
+  }
+
+  /* Floats above the character's head. `left` matches the character's
+     `left` so the bubble's pointer lines up with them. Adjust `bottom`
+     to raise or lower it relative to the character. */
+  #speechBubble {
+    position: absolute;
+    left: 30%;
+    bottom: 68%;
+    transform: translateX(-50%) rotate(-1.5deg);
+    z-index: 3;
+    font-family: 'Patrick Hand', cursive;
+    font-size: 1.35rem;
+    color: #2E2440;
+    background-color: #fffdf6;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent 21px,
+      #bcd8f5 22px
+    );
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 4px;
+    padding: 16px 20px;
+    max-width: min(280px, 80vw);
+    text-align: center;
+    box-shadow: 3px 5px 10px rgba(0, 0, 0, 0.25);
+  }
+
+  /* The little triangle "tail" pointing down from the bubble toward
+     the character — two stacked triangles create the bordered look. */
+  #speechBubble::before,
+  #speechBubble::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border-style: solid;
+  }
+  #speechBubble::before {
+    border-width: 12px 12px 0 12px;
+    border-color: rgba(0, 0, 0, 0.12) transparent transparent transparent;
+  }
+  #speechBubble::after {
+    border-width: 9px 9px 0 9px;
+    border-color: #fffdf6 transparent transparent transparent;
+    margin-top: -2px;
+  }
+
+  /* Buttons live in their own bar pinned to the very bottom of the
+     screen, laid out side by side instead of stacked. */
+  #choices {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 18px;
+    padding: 30px 20px;
+  }
+
+  /* Every option looks like a piece of ruled notebook paper, taped up
+     slightly crooked. `--r` (rotation) is set differently per button
+     below so they don't all lean the same way. */
+  button {
+    position: relative;
+    --r: 0deg;
+    font-family: 'Patrick Hand', cursive;
+    font-size: 1.3rem;
+    color: #2E2440;
+    background-color: #fffdf6;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent 21px,
+      #bcd8f5 22px
+    );
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 2px;
+    padding: 18px 20px 14px;
+    min-width: 120px;
+    max-width: 200px;
+    cursor: pointer;
+    box-shadow: 3px 5px 10px rgba(0, 0, 0, 0.25);
+    transform: rotate(var(--r));
+    transition: transform 0.15s ease;
+  }
+  button:hover {
+    transform: rotate(var(--r)) scale(1.05);
+  }
+
+  /* A little strip of "tape" holding each note in place. */
+  button::before {
+    content: "";
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%) rotate(-6deg);
+    width: 46px;
+    height: 16px;
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(0, 0, 0, 0.05);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  }
+
+  /* Give each note a slightly different tilt so they look hand-stuck,
+     not machine-placed. Cycles every 3 buttons. */
+  #choices button:nth-child(3n+1) { --r: -3deg; }
+  #choices button:nth-child(3n+2) { --r: 2deg; }
+  #choices button:nth-child(3n+3) { --r: -1.5deg; }
+
+  /* Small preview image sitting inside a button, above its label —
+     e.g. a shrunk-down look at the outfit that choice represents. */
+  button img.choice-thumb {
+    display: block;
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    margin: 0 auto 6px;
+  }
+
+  /* The 3 summary bubbles shown together on the final results scene —
+     one for the weather mishap, one for the meal mishap, one for the
+     outfit mishap. Hidden by default; only shown during "results". */
+  #resultsBubbles {
+    display: none;
+    position: absolute;
+    top: 6%;
+    right: 4%;
+    left: auto;
+    transform: none;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    align-items: stretch;
+    width: 46%;
+    max-width: 260px;
+  }
+  .resultBubble {
+    font-family: 'Patrick Hand', cursive;
+    font-size: 1.15rem;
+    color: #2E2440;
+    background-color: #fffdf6;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent 21px,
+      #bcd8f5 22px
+    );
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 4px;
+    padding: 12px 16px;
+    text-align: center;
+    box-shadow: 3px 5px 10px rgba(0, 0, 0, 0.25);
+    width: 100%;
+  }
+  /* Give each of the 3 a slightly different tilt, same "hand-stuck" feel
+     as the buttons. */
+  #resultsBubbles .resultBubble:nth-child(1) { transform: rotate(-1.5deg); }
+  #resultsBubbles .resultBubble:nth-child(2) { transform: rotate(1deg); }
+  #resultsBubbles .resultBubble:nth-child(3) { transform: rotate(-0.5deg); }
+  /* If a category had no mishap, we just leave its bubble empty — this
+     hides it completely instead of showing an empty box. */
+  .resultBubble:empty { display: none; }
+</style>
+</head>
+<body>
+
+<img id="character" src="images/character.png" alt="your character">
+
+<div id="speechBubble">Loading...</div>
+<div id="resultsBubbles">
+  <div id="bubbleWeather" class="resultBubble"></div>
+  <div id="bubbleMeal" class="resultBubble"></div>
+  <div id="bubbleOutfit" class="resultBubble"></div>
+</div>
+<div id="choices"></div>
+
+<script>
+/* =====================================================================
+   THE "BOOK OF PAGES" — every moment in the game lives here.
+   Each key (like "wakeup") is one page. Each page has:
+     - text: the thoughts of character, shown in the speech bubble.
+     - background: (optional)the setting for this page, as a URL to an image.
+       Leave it out to just use the default gradient.
+     - character: (optional) which pose/expression image to show for
+       this page. Leave it out to keep whatever pose was already
+       showing, or set it to null to hide the character completely
+       (handy for scenes whose image isn't yet completed).
+     - characterPosition: (optional) { left, bottom, width } — where
+       THIS scene's character should stand, as CSS values (percentages
+       for left/bottom work well, width usually in px). Leave it out
+       to use the default spot defined in the #character CSS rule.
+     - choices: a list of buttons the player can click
+   Each choice has:
+     - label: what the button tells the player
+     - next: which page to go to after clicking it
+     - mishap: (optional) a problem message, for all choices (all choices can have mishaps, even the "correct" one if you want). If
+        set, the mishap is added to the `state.mishaps` array and logged to the console. You can use this later to show a summary of all the mishaps at the end of the story.
+     - reactionText: (optional) if set, clicking this choice first shows
+       a little "reaction beat" with this line, before turning to
+       whatever scene "next" guides to.
+     - reactionImage: (optional) which character pose to show during
+       that reaction beat.
+     - reactionBackground: (optional) swap the background image just
+       for the reaction beat — e.g. a stormy sky for a rainy mishap.
+       If left out, the background stays whatever it already was.
+     - thumbnail: (optional) a small image shown ON the button
+       itself, so the player can see what they're picking before they
+       click (e.g. a smaller version of that outfit). If the image
+       is missing, the thumbnail is just skipped — no broken icon.
+   ===================================================================== */
+const SCENES = {
+
+  wakeup: {
+    text: "Ugh... morning already? Let's see what today brings.",// <-- put your bedroom drawing here
+    character: "images/character-sleepy.png",  // <-- grumpy, just-woken-up pose
+     background: "images/bedroom.png",
+    choices: [
+      { label: "Get up ☀️", next: "weather" }
+    ]
+  },
+
+  weather: {
+    text: "First things first, lets check the weather. What does it look like outside?",
+    background: "images/bedroom.png",
+    character: "images/character-sleepy.png",
+    choices: [
+      {
+        label: "☀️ Sunny",
+        next: "breakfast",
+        outcomeKey: "sunny", // <-- used later to look up the right final background
+        mishap: "it was really hot and you forgot to put on sunscreen, so you got a sunburn.",
+        reactionText: "its too hot to do anything today!",
+        reactionImage: "images/character-sleepy.png"
+      },
+      {
+        label: "🌧️ Rainy",
+        next: "breakfast",
+        outcomeKey: "rainy",
+        mishap: "The rain soaked through your jacket before you even left the house.",
+        reactionText: "Great. Wet socks before 8am.",
+        reactionImage: "images/character-sleepy.png"
+      },
+      {
+        label: "☁️ Cloudy",
+        next: "breakfast",
+        outcomeKey: "cloudy",
+        mishap: "The gray sky ruined your mood all morning.",
+        reactionText: "Well... at least it's not raining. Yet.",
+        reactionImage: "images/character-sleepy.png"
+      }
+    ]
+  },
+
+  breakfast: {
+    text: "So, what are we having for breakfast?",
+    background: "images/kitchen.png",
+    character: "images/character-torso.png",
+    // Positions him behind the island counter, like he's standing at
+    // the sink/back counter facing you. Only left/bottom/width need
+    // tweaking if you swap in a different kitchen background later.
+    characterPosition: { left: "50%", bottom: "33%", width: "230px" },
+    choices: [
+      {
+        label: "🥣 Cereal",
+        next: "outfit",
+        outcomeKey: "cereal",
+        mishap: "the milk was expired and you got a stomach ache.",
+        reactionText: "hmm, tastes interesting, must be a new flavor?",
+      },
+      {
+        label: "☕ Just Coffee",
+        next: "outfit",
+        outcomeKey: "coffee",
+        mishap: "Skipping food for coffee left your stomach in knots by 10am.",
+        reactionText: "got the energy, i dont think i need any food with this..."
+      },
+      {
+        label: "🍩 Leftover Donut",
+        next: "outfit",
+        outcomeKey: "donut",
+        mishap: "The donut was stale and made you sick to your stomach",
+        reactionText: "I don't think a donut should taste sour."
+      }
+    ]
+  },
+
+  outfit: {
+    text: "Time to dress up.",
+    background: "images/dressing-room.png",
+    // Starts as grey-shirt guy standing in the closet. Stays this way
+    // until the player actually picks an option — the label thumbnail
+    // (see below) is what shows off each outfit BEFORE they choose.
+    character: "images/character.png",
+     characterPosition: { left: "50%", bottom: "9%", width: "300px" },
+    choices: [
+      {
+        label: "Outfit A",
+        // Small preview shown ON the button itself — swap to the
+        // actual "good outfit" character pose once it's ready.
+        thumbnail: "images/character-good.png",
+        next: "results",
+        outcomeKey: "good",
+        mishap: "the outfit was a little too fancy for the day.",
+        reactionText: "Sharp, and put together! this outfit is IT for the day.",
+        // Once chosen, the on-screen character switches to this pose.
+        reactionImage: "images/character-good.png"
+       
+      },
+      {
+        label: "Outfit B",
+        thumbnail: "images/character-meh.png",
+        next: "results",
+        outcomeKey: "meh",
+        mishap: "it was too casual for a business meeting",
+        reactionText: "I just woke up. spare me a party, bruh.",
+        reactionImage: "images/character-meh.png"
+      },
+      {
+        label: "Outfit C",
+        thumbnail: "images/character-bad.png",
+        next: "results",
+        outcomeKey: "bad",
+        mishap: "Wrong outfit, wrong day — you felt out of place everywhere you went.",
+        reactionText: "i hope you misclicked for this one, just....no.",
+        reactionImage: "images/character-bad.png"
+      }
+    ]
+  },
+
+  // The final scene. Its background, character pose, and the 3 summary
+  // bubbles are all computed dynamically from `state` inside
+  // renderResults() — so this entry mostly just needs to exist as a
+  // valid page for state.current to point to.
+  results: {
+    text: "",
+    choices: []
+  },
+
+  // A temporary placeholder page — we'll replace this with the
+  // next scene.
+  toBeContinued: {
+    text: "🚧 Next scene goes here! 🚧",
+    character: "images/character.png",
+    choices: []
+  }
+
+};
+
+/* =====================================================================
+   THE GAME'S "MEMORY" — this object tracks what's happening right now:
+   which page we're on, every mishap collected so far, and which
+   specific option was picked in each category (used later by the
+   results scene to decide what to show).
+   ===================================================================== */
+let state = {
+  current: "wakeup",
+  mishaps: [],
+  weatherChoice: null,   // "sunny" | "rainy" | "cloudy"
+  weatherMishap: null,   // that choice's mishap text, or null if none
+  mealChoice: null,      // "cereal" | "coffee" | "donut"
+  mealMishap: null,
+  outfitChoice: null,    // "good" | "meh" | "bad"
+  outfitMishap: null
+};
+
+// Grab references to the spots in the HTML we need to update.
+const bubble = document.getElementById("speechBubble");
+const resultsBubbles = document.getElementById("resultsBubbles");
+const bubbleWeather = document.getElementById("bubbleWeather");
+const bubbleMeal = document.getElementById("bubbleMeal");
+const bubbleOutfit = document.getElementById("bubbleOutfit");
+const choicesBox = document.getElementById("choices");
+const characterImg = document.getElementById("character");
+
+// The character's default spot (matches the #character CSS rule).
+// Used to reset position for any scene that doesn't set its own
+// characterPosition.
+const DEFAULT_CHAR_POSITION = { left: "62%", bottom: "9%", width: "220px" };
+
+// Where the character stands on the final results scene.
+const RESULTS_CHAR_POSITION = { left: "50%", bottom: "9%", width: "300px" };
+
+// Looks up which background image to show on the results scene, based
+// on which weather option was picked earlier.
+const WEATHER_BACKGROUNDS = {
+  sunny: "images/sunny-mishap.jpg",
+  rainy: "images/rainy-mishap.jpg",
+  cloudy: "images/cloudy-mishap.jpg"
+};
+
+// The "everything went fine" pose for each outfit — the full final
+// look shown on the results scene, over that outfit's chosen weather
+// background.
+const OUTFIT_HAPPY_IMAGES = {
+  good: "images/character-good-final.png",
+  meh: "images/character-meh-final.png",
+  bad: "images/character-bad-final.png"
+};
+
+// The "got sick from breakfast" pose for each outfit — drawn as one
+// combined image per outfit. These are NEW files you'll need to add
+// to your images folder; until they exist, the existing error-fallback
+// below will just show the plain character.png instead.
+const OUTFIT_SICK_IMAGES = {
+  good: "images/character-good-sick.png",
+  meh: "images/character-meh-sick.png",
+  bad: "images/character-bad-sick.png"
+};
+
+// Safety net: if a specific pose image doesn't exist yet (like a
+// reaction pose you haven't drawn), don't leave a broken image —
+// just fall back to the generic character art instead.
+characterImg.addEventListener("error", () => {
+  if (!characterImg.src.includes("character.png")) {
+    characterImg.src = "images/character-good-final.png";
+  }
+});
+
+/* =====================================================================
+   typeText() — types text into an element one character at a time,
+   instead of showing it all at once. Pauses a bit longer after commas,
+   and even longer after . ! ? so it reads like natural speech rhythm.
+
+   `typingId` is a little trick: every time typeText() is called, we
+   bump the counter. Each run remembers ITS OWN number, and checks
+   before every letter whether it's still the "current" run. If a
+   newer call has started in the meantime, the old one quietly stops
+   instead of fighting with the new text.
+   ===================================================================== */
+let typingId = 0;
+
+function typeText(text, element) {
+  typingId++;
+  const thisRun = typingId;
+  element.textContent = "";
+
+  let i = 0;
+  function typeNextChar() {
+    if (thisRun !== typingId) return; // a newer typing run has taken over — stop
+
+    if (i < text.length) {
+      const char = text[i];
+      element.textContent += char;
+      i++;
+
+      let delay = 35; // normal speed between letters
+      if (char === ",") delay = 220;                          // short breath
+      else if (char === "." || char === "!" || char === "?") delay = 480; // full pause
+
+      setTimeout(typeNextChar, delay);
+    }
+  }
+
+  typeNextChar();
+}
+
+/* =====================================================================
+   render() — draws whatever page we're currently on.
+   This is the ONLY function that touches the screen. Everything else
+   just changes `state`, then calls render() to show the result.
+   ===================================================================== */
+function render() {
+  const page = SCENES[state.current];   // look up the current page
+
+  // The results scene is fully dynamic (background/character/bubbles
+  // all depend on what was picked earlier) — hand it off to its own
+  // function instead of using the generic logic below.
+  if (state.current === "results") {
+    renderResults();
+    return;
+  }
+
+  // Any normal scene: make sure the results-only bubbles are hidden
+  // and the regular speech bubble is showing.
+  resultsBubbles.style.display = "none";
+  bubble.style.display = "";
+
+  typeText(page.text, bubble);           // type out its text
+
+  // Swap the background image for this scene, if it has one.
+  // If it doesn't, fall back to the default gradient from the CSS.
+  if (page.background) {
+    document.body.style.backgroundImage = `url('${page.background}')`;
+  } else {
+    document.body.style.backgroundImage = "";
+  }
+
+  // Swap the character's pose for this scene. `null` hides the
+  // character entirely; leaving the field out keeps the previous pose.
+  if (page.character === null) {
+    characterImg.style.display = "none";
+  } else if (page.character) {
+    characterImg.style.display = "";
+    characterImg.src = page.character;
+  }
+
+  // Position the character for THIS scene. If the scene sets its own
+  // characterPosition, use that; otherwise fall back to the default
+  // spot so scenes don't accidentally inherit a previous scene's
+  // custom placement.
+  const pos = page.characterPosition || DEFAULT_CHAR_POSITION;
+  characterImg.style.left = pos.left;
+  characterImg.style.bottom = pos.bottom;
+  if (pos.width) characterImg.style.width = pos.width;
+
+  choicesBox.innerHTML = "";             // clear out the old buttons
+
+  page.choices.forEach((choice) => {
+    const btn = document.createElement("button"); // make a new <button>
+
+    // If this choice has a thumbnail, show it above the label. If the
+    // image file doesn't exist yet (art not drawn yet), just remove
+    // it instead of showing a broken-image icon.
+    if (choice.thumbnail) {
+      const thumb = document.createElement("img");
+      thumb.src = choice.thumbnail;
+      thumb.alt = "";
+      thumb.className = "choice-thumb";
+      thumb.addEventListener("error", () => thumb.remove());
+      btn.appendChild(thumb);
+    }
+
+    const labelSpan = document.createElement("span");
+    labelSpan.textContent = choice.label;
+    btn.appendChild(labelSpan);
+
+    btn.addEventListener("click", () => handleChoice(choice)); // wire it up
+    choicesBox.appendChild(btn);                    // add it to the page
+  });
+}
+
+/* =====================================================================
+   handleChoice() — runs whenever ANY button is clicked, for ANY scene.
+   ===================================================================== */
+function handleChoice(choice) {
+  if (choice.mishap) {
+    state.mishaps.push(choice.mishap); // remember what went wrong
+  }
+
+  // Remember WHICH option was picked (and its mishap, if any) under
+  // the right category, based on which scene we're leaving. This is
+  // what the results scene reads later to decide what to show.
+  if (state.current === "weather") {
+    state.weatherChoice = choice.outcomeKey;
+    state.weatherMishap = choice.mishap || null;
+  } else if (state.current === "breakfast") {
+    state.mealChoice = choice.outcomeKey;
+    state.mealMishap = choice.mishap || null;
+  } else if (state.current === "outfit") {
+    state.outfitChoice = choice.outcomeKey;
+    state.outfitMishap = choice.mishap || null;
+  }
+
+  console.log("mishaps so far:", state.mishaps); // peek at this in the browser console!
+
+  // If this choice has its own reaction line, show that FIRST,
+  // instead of jumping straight to the next scene.
+  if (choice.reactionText) {
+    showReaction(choice.reactionText, choice.reactionImage, choice.reactionBackground, choice.next);
+  } else {
+    state.current = choice.next;       // no reaction beat — just move on
+    render();
+  }
+}
+
+/* =====================================================================
+   showReaction() — a short "in-between" beat: shows one line of text
+   and (optionally) a different character pose and/or background, with
+   a single Continue button. Only once Continue is clicked do we
+   actually arrive at the next real scene (which restores whatever
+   background/character THAT scene defines).
+   ===================================================================== */
+function showReaction(text, image, background, nextScene) {
+  typeText(text, bubble);
+
+  if (image) {
+    characterImg.src = image;
+  }
+
+  if (background) {
+    document.body.style.backgroundImage = `url('${background}')`;
+  }
+
+  choicesBox.innerHTML = "";
+  const continueBtn = document.createElement("button");
+  continueBtn.textContent = "Continue →";
+  continueBtn.addEventListener("click", () => {
+    state.current = nextScene;
+    render();
+  });
+  choicesBox.appendChild(continueBtn);
+}
+
+/* =====================================================================
+   renderResults() — the final scene. Everything here is computed from
+   `state` (what was picked in each earlier scene) instead of coming
+   from a fixed SCENES entry, since the background/character/bubbles
+   all depend on those 3 earlier choices.
+   ===================================================================== */
+function renderResults() {
+  // Hide the normal single speech bubble, show the 3 summary bubbles.
+  bubble.style.display = "none";
+  resultsBubbles.style.display = "flex";
+
+  // Background: whichever weather was picked, looked up by outcomeKey.
+  const bg = WEATHER_BACKGROUNDS[state.weatherChoice];
+  document.body.style.backgroundImage = bg ? `url('${bg}')` : "";
+
+  // Character: the chosen outfit, in its "sick" version if the meal
+  // caused a mishap, otherwise its normal "happy" version.
+  const imageSet = state.mealMishap ? OUTFIT_SICK_IMAGES : OUTFIT_HAPPY_IMAGES;
+  const charImage = imageSet[state.outfitChoice] || "images/character.png";
+  characterImg.style.display = "";
+  characterImg.src = charImage;
+
+  // Position the character for this scene (falls back to the default
+  // if you haven't customized RESULTS_CHAR_POSITION).
+  const pos = RESULTS_CHAR_POSITION || DEFAULT_CHAR_POSITION;
+  characterImg.style.left = pos.left;
+  characterImg.style.bottom = pos.bottom;
+  if (pos.width) characterImg.style.width = pos.width;
+
+  // Fill in the 3 bubbles. If a category had no mishap, leave that
+  // bubble's text empty — the `.resultBubble:empty` CSS rule hides it.
+  bubbleWeather.textContent = state.weatherMishap || "";
+  bubbleMeal.textContent = state.mealMishap || "";
+  bubbleOutfit.textContent = state.outfitMishap || "";
+
+  // Offer a way to play again instead of leaving a dead end.
+  choicesBox.innerHTML = "";
+  const restartBtn = document.createElement("button");
+  restartBtn.textContent = "Play Again ↻";
+  restartBtn.addEventListener("click", () => {
+    state = {
+      current: "wakeup",
+      mishaps: [],
+      weatherChoice: null,
+      weatherMishap: null,
+      mealChoice: null,
+      mealMishap: null,
+      outfitChoice: null,
+      outfitMishap: null
+    };
+    render();
+  });
+  choicesBox.appendChild(restartBtn);
+}
+
+render(); // draw the very first page as soon as the game loads
+</script>
+
+</body>
+</html>
